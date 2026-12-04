@@ -32,7 +32,8 @@ for(const locale of ['fr','en']){
         assert.ok(text.includes(s.totals.kcal+' kcal'),text);
         assert.ok(text.includes(locale==='fr'?'Total prescrit':'Prescribed total'),text);
         assert.ok(text.includes(locale==='fr'?'Repas de soirée':'Evening Meal'),text);
-        assert.ok(text.includes('legacy-a'),text);
+        assert.ok(text.includes(locale==='fr'?'Référentiel historique':'Historical reference'),text);
+        assert.ok(!text.includes('legacy-a'),text);
         assert.ok(!text.includes('25 / 45 / 30'),text);
       }
     }finally{await pdf.destroy();}

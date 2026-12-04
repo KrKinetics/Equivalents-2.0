@@ -113,7 +113,8 @@ test('KR PDF uses exactly server-computed planned macros, not targets or cache',
     assert.ok(doc.indexOf(prescribed)<doc.indexOf(target));
     assert.ok(doc.includes(prescribed+'</td><td><strong>'+s.totals.kcal+' kcal'));
     assert.ok(doc.includes([page.macroPercentages.pro,page.macroPercentages.glu,page.macroPercentages.lip].map(x=>x+' %').join(' / ')));
-    assert.ok(doc.includes('legacy-a'));
+    assert.ok(doc.includes(locale==='fr'?'Référentiel historique':'Historical reference'));
+    assert.ok(!doc.includes('legacy-a'));
     assert.ok(!doc.includes('25 / 45 / 30'));
     assert.ok(!doc.includes('9999'));
   }

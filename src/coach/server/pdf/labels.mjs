@@ -62,7 +62,7 @@ export const KR_PRESCRIPTION_LABELS = Object.freeze({
     banqueNote: 'Banque indicative',
     varianceLabel: 'Écart vs cible',
     varianceOrigin: 'La prescription correspond aux repas attribués. Cible et banque : repères indicatifs. Les écarts peuvent être intentionnels.',
-    footer: 'Modèle historique (legacy-a) — utiliser les équivalences confirmées par le coach.',
+    footer: 'Référentiel historique — utiliser les équivalences confirmées par le coach.',
   }),
   en: Object.freeze({
     prescriptionFirst: true,
@@ -74,6 +74,6 @@ export const KR_PRESCRIPTION_LABELS = Object.freeze({
     banqueNote: 'Indicative portion bank',
     varianceLabel: 'Difference vs target',
     varianceOrigin: 'The prescription is based on allocated meals. Targets and bank are reference values. Differences may be intentional.',
-    footer: 'Historical model (legacy-a) — use coach-confirmed equivalents.',
+    footer: 'Historical reference — use coach-confirmed equivalents.',
   }),
 });
