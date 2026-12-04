@@ -1,0 +1,22 @@
+name: Nutrition V2.7 preview gates
+on:
+  pull_request:
+    paths:
+      - 'src/coach/calculations/nutrition-v27-preview.mjs'
+      - 'tests/coach-nutrition-v27-*.test.mjs'
+      - 'src/coach/domain/**'
+      - 'src/lib/calculation-models.mjs'
+      - '.github/workflows/nutrition-v27-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/coach-nutrition-v27-preview.test.mjs tests/coach-nutrition-v27-legacy-parity.test.mjs
