@@ -67,6 +67,7 @@ export function buildPlanSnapshot({ day, targets, locale = 'fr', jourKey = 'entr
   const midpoint = Math.ceil(meals.length / 2);
   return {
     jourKey,
+    calculationModelVersion: 'legacy-a',
     jourLabel: JOUR_LABELS_PDF[language][jourKey] || JOUR_LABELS_PDF[language].entrainement,
     targets: safeTargets,
     banqueTotals,

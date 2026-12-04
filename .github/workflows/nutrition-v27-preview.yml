@@ -10,6 +10,10 @@ on:
       - 'src/coach/workspace/nutrition-save-integrity.mjs'
       - 'src/coach/client/server-nutrition-bridge.mjs'
       - 'tests/coach-nutrition-save-integrity*.test.mjs'
+      - 'src/coach/workspace/nutrition-pdf-integrity.mjs'
+      - 'src/coach/server/pdf/**'
+      - 'src/coach/server/validation/pdf-request.mjs'
+      - 'src/coach/publication/**'
       - 'coach-portal/assets/workspace-bootstrap.mjs'
       - 'tests/coach-nutrition-v27-*.test.mjs'
       - 'src/coach/domain/**'
@@ -31,4 +35,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
-      - run: node --test tests/coach-nutrition-v27-preview.test.mjs tests/coach-nutrition-v27-legacy-parity.test.mjs tests/coach-nutrition-v27-panel.test.mjs tests/coach-nutrition-save-integrity.test.mjs tests/coach-nutrition-save-integrity-parity.test.mjs
+      - run: node --test tests/coach-nutrition-v27-preview.test.mjs tests/coach-nutrition-v27-legacy-parity.test.mjs tests/coach-nutrition-v27-panel.test.mjs tests/coach-nutrition-save-integrity.test.mjs tests/coach-nutrition-save-integrity-parity.test.mjs tests/coach-nutrition-v27-pdf.test.mjs
+      - run: SKIP_PDF_RENDER=1 node --test --test-name-pattern='^(?!PDF endpoint rejects|PDF renderer smoke test)' tests/coach-server-pdf.test.mjs
+      - run: node --test tests/portal-nutrition-publication.test.mjs tests/coach-pdf-brand-matrix.test.mjs
+      - run: VERCEL=1 COACH_PDF_CHROMIUM=bundled node --test tests/coach-nutrition-v27-pdf-render.test.mjs

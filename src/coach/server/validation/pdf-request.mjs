@@ -9,7 +9,7 @@ const TIMING_KEYS = new Set(['active', 'heure', 'heureLabel', 'summary', 'preIdx
 const BODY_KEYS = new Set([
   'organization_id', 'organization_slug', 'client_id', 'locale', 'athlete_name', 'goal_label',
   'macro_ratio_label', 'coach_notes', 'goal_multiplier', 'include_rest', 'training', 'rest',
-  'pdf_brand',
+  'pdf_brand', 'calculation_model_version',
 ]);
 const PDF_BRANDS = new Set(['kr', 'elevate']);
 
@@ -31,7 +31,7 @@ function validateDay(day) {
     if (!object(day.timing) || !noUnknown(day.timing, TIMING_KEYS)) return false;
     if (day.timing.active !== undefined && typeof day.timing.active !== 'boolean') return false;
     if (['heure', 'heureLabel', 'summary'].some((key) => day.timing[key] !== undefined && (typeof day.timing[key] !== 'string' || day.timing[key].length > 120))) return false;
-    if (['preIdx', 'postIdx'].some((key) => day.timing[key] !== undefined && (!Number.isInteger(day.timing[key]) || day.timing[key] < 0 || day.timing[key] > 5))) return false;
+    if (['preIdx', 'postIdx'].some((key) => day.timing[key] !== undefined && (!Number.isInteger(day.timing[key]) || day.timing[key] < 0 || day.timing[key] > 6))) return false;
   }
   if (day.eauAjout !== undefined && !finite(day.eauAjout, 0, 100)) return false;
   if (day.eauLitres !== undefined && !finite(day.eauLitres, 0, 100)) return false;
@@ -57,6 +57,8 @@ export function validatePdfRequestBody(body) {
   if (body.pdf_brand !== undefined && body.pdf_brand !== null && body.pdf_brand !== '') {
     if (typeof body.pdf_brand !== 'string' || !PDF_BRANDS.has(body.pdf_brand)) return fail();
   }
+  // Omitted = historical compatibility. Candidate V2.7 cannot enter an official PDF.
+  if (body.calculation_model_version !== undefined && body.calculation_model_version !== 'legacy-a') return fail();
   if (!validateDay(body.training)) return fail();
   if (body.rest !== undefined && body.rest !== null && !validateDay(body.rest)) return fail();
   return {

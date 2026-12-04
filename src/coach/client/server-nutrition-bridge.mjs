@@ -19,7 +19,8 @@ import {
   SERVER_PDF_GENERIC_ERROR,
   formatServerNutritionError,
 } from './server-nutrition-api.mjs';
-import { snapshotRepartition, repartitionFingerprint, responseMatchesRepartition } from '../workspace/nutrition-save-integrity.mjs';
+import { snapshotRepartition, repartitionFingerprint, responseMatchesRepartition, useGuardedNutritionSave } from '../workspace/nutrition-save-integrity.mjs';
+import { captureLegacyPdfPortions, assertLegacyPdfSource, prepareLegacyPdfExport } from '../workspace/nutrition-pdf-integrity.mjs';
 
 function featureOn() {
   // Bloc 2: server path is permanent. Prefer explicit flag when present.
@@ -132,14 +133,16 @@ const SERVER_PDF_MEAL_COUNT = 7;
  * This belongs in the portal bridge because the standalone calculator keeps its
  * own local PDF renderer and the deployed bundle strips that legacy path.
  */
-export function collectJourDayForServerPdf(jourKey) {
+export function collectJourDayForServerPdf(jourKey, { strict = false } = {}) {
   const d = globalThis.joursData?.[jourKey] || {};
-  const banque = {};
-  for (const cat of SERVER_PDF_CATS) banque[cat] = Number.parseFloat(d.banque?.[cat]) || 0;
-
-  const repartition = [];
-  for (let i = 0; i < SERVER_PDF_MEAL_COUNT * SERVER_PDF_CATS.length; i += 1) {
-    repartition.push(Number.parseFloat(d.repartition?.[i]) || 0);
+  let banque = {}, repartition = [];
+  if (strict) {
+    ({ banque, repartition } = captureLegacyPdfPortions(d));
+  } else {
+    for (const cat of SERVER_PDF_CATS) banque[cat] = Number.parseFloat(d.banque?.[cat]) || 0;
+    for (let i = 0; i < SERVER_PDF_MEAL_COUNT * SERVER_PDF_CATS.length; i += 1) {
+      repartition.push(Number.parseFloat(d.repartition?.[i]) || 0);
+    }
   }
 
   const getTiming = globalThis.getTimingInfoForSnapshot;
@@ -171,7 +174,7 @@ export function collectJourDayForServerPdf(jourKey) {
 }
 
 /** Collect the complete current workspace state consumed by generatePdfApi. */
-export function prepareServerPdfDays() {
+export function prepareServerPdfDays({ strict = false } = {}) {
   if (typeof globalThis.captureJourActif === 'function') globalThis.captureJourActif();
   const locale = globalThis.pdfLang === 'en' ? 'en' : 'fr';
   const defaultAthlete = locale === 'en' ? 'Athlete' : 'Athlète';
@@ -197,8 +200,8 @@ export function prepareServerPdfDays() {
     ).slice(0, 4000),
     include_rest: includeRest,
     goal_multiplier: Number(globalThis.selectedGoalMultiplier) || 1,
-    training: collectJourDayForServerPdf('entrainement'),
-    rest: includeRest ? collectJourDayForServerPdf('repos') : null,
+    training: collectJourDayForServerPdf('entrainement', { strict }),
+    rest: includeRest ? collectJourDayForServerPdf('repos', { strict }) : null,
   };
 }
 
@@ -819,48 +822,60 @@ async function exporterPDFServer() {
   }
   try {
     installServerMacroPercentageHelpers();
-    // Plan textarea is UX-only — never block PDF on client plan text generation.
-    if (!document.getElementById('output-plan')?.value?.trim()) {
-      try {
-        await genererPlanTextuelServer();
-      } catch {
-        // PDF payload does not require the text plan.
-      }
-    }
-    const prepare = globalThis.__coachPrepareServerPdfDays;
-    if (typeof prepare !== 'function') {
-      throw new Error('PDF state collector unavailable');
-    }
-    syncCanonicalDayFromUi();
-    await refreshPlannedTotalsFromServer();
-    const prepared = prepare();
     const ctx = globalThis.COACH_WORKSPACE_CONTEXT
-      || globalThis.__COACH_WORKSPACE_CONTEXT__
-      || {};
-    if (!ctx.clientId || !ctx.organizationSlug) {
-      throw new Error('Workspace context missing');
-    }
-    const macroBase = readMacroInputForServer();
-    const [trainingMacros, restMacros] = await Promise.all([
-      calcMacrosApi({ ...macroBase, isRestDay: false }),
-      prepared.include_rest
-        ? calcMacrosApi({ ...macroBase, isRestDay: true })
-        : Promise.resolve(null),
-    ]);
-    const training = {
-      ...prepared.training,
-      targets: trainingMacros.targets || { kcal: 0, pro: 0, glu: 0, lip: 0 },
-    };
-    const rest = prepared.include_rest && prepared.rest
-      ? {
-        ...prepared.rest,
-        targets: restMacros?.targets || { kcal: 0, pro: 0, glu: 0, lip: 0 },
-      }
-      : null;
-    // Intentional partial meal distributions are exportable. The server
-    // validates request shape and rejects only a fully empty training plan.
+      || globalThis.__COACH_WORKSPACE_CONTEXT__ || {};
     const pdfBrand = globalThis.pdfCreator === 'elevate' ? 'elevate' : 'kr';
-    const { blob, filename } = await generatePdfApi({
+    let request;
+    if (useGuardedNutritionSave(ctx, globalThis.COACH_FEATURES)) {
+      const source = globalThis.__coachLegacyPdfSource?.();
+      assertLegacyPdfSource(source);
+      const prepare = globalThis.__coachPrepareServerPdfDays;
+      if (typeof prepare !== 'function') throw new Error('PDF state collector unavailable');
+      // Capture first, before any await. No stale cache refresh or text-plan prerequisite.
+      const prepared = prepare({ strict: true });
+      request = await prepareLegacyPdfExport({
+        prepared, macroInput: readMacroInputForServer(), source, context: ctx,
+        pdfBrand, calculate: calcMacrosApi,
+      });
+    } else {
+      // Plan textarea is UX-only — never block PDF on client plan text generation.
+      if (!document.getElementById('output-plan')?.value?.trim()) {
+        try {
+          await genererPlanTextuelServer();
+        } catch {
+          // PDF payload does not require the text plan.
+        }
+      }
+      const prepare = globalThis.__coachPrepareServerPdfDays;
+      if (typeof prepare !== 'function') {
+        throw new Error('PDF state collector unavailable');
+      }
+      syncCanonicalDayFromUi();
+      await refreshPlannedTotalsFromServer();
+      const prepared = prepare();
+      if (!ctx.clientId || !ctx.organizationSlug) {
+        throw new Error('Workspace context missing');
+      }
+      const macroBase = readMacroInputForServer();
+      const [trainingMacros, restMacros] = await Promise.all([
+        calcMacrosApi({ ...macroBase, isRestDay: false }),
+        prepared.include_rest
+          ? calcMacrosApi({ ...macroBase, isRestDay: true })
+          : Promise.resolve(null),
+      ]);
+      const training = {
+        ...prepared.training,
+        targets: trainingMacros.targets || { kcal: 0, pro: 0, glu: 0, lip: 0 },
+      };
+      const rest = prepared.include_rest && prepared.rest
+        ? {
+          ...prepared.rest,
+          targets: restMacros?.targets || { kcal: 0, pro: 0, glu: 0, lip: 0 },
+        }
+        : null;
+      // Intentional partial meal distributions are exportable. The server
+      // validates request shape and rejects only a fully empty training plan.
+      request = {
       organization_id: ctx.organizationId || undefined,
       organization_slug: ctx.organizationSlug,
       client_id: ctx.clientId,
@@ -874,7 +889,9 @@ async function exporterPDFServer() {
       pdf_brand: pdfBrand,
       training,
       rest,
-    });
+      };
+    }
+    const { blob, filename } = await generatePdfApi(request);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

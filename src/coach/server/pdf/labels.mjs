@@ -49,3 +49,31 @@ export const PDF_LABELS = Object.freeze({
     scopeNotice: 'Meal structure intended for a generally healthy person; it does not replace medical advice or clinical nutrition treatment.',
   }),
 });
+
+/** KR-only document wording. The partner brand retains its existing copy. */
+export const KR_PRESCRIPTION_LABELS = Object.freeze({
+  fr: Object.freeze({
+    prescriptionFirst: true,
+    macroRatio: 'Ratio prescrit (P/G/L)',
+    plannedCalories: 'Total prescrit',
+    plannedMacros: 'Macros prescrites',
+    targetCalories: 'Cible indicative',
+    targetMacros: 'Macros cibles indicatives',
+    banqueNote: 'Banque indicative',
+    varianceLabel: 'Écart vs cible',
+    varianceOrigin: 'La prescription correspond aux repas attribués. Cible et banque : repères indicatifs. Les écarts peuvent être intentionnels.',
+    footer: 'Modèle historique (legacy-a) — utiliser les équivalences confirmées par le coach.',
+  }),
+  en: Object.freeze({
+    prescriptionFirst: true,
+    macroRatio: 'Prescribed ratio (P/C/F)',
+    plannedCalories: 'Prescribed total',
+    plannedMacros: 'Prescribed macros',
+    targetCalories: 'Indicative target',
+    targetMacros: 'Indicative target macros',
+    banqueNote: 'Indicative portion bank',
+    varianceLabel: 'Difference vs target',
+    varianceOrigin: 'The prescription is based on allocated meals. Targets and bank are reference values. Differences may be intentional.',
+    footer: 'Historical model (legacy-a) — use coach-confirmed equivalents.',
+  }),
+});

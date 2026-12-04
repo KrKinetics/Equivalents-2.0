@@ -1,5 +1,5 @@
 import { assertNoForbiddenPdfContent } from '../../../lib/coach-calculator-engine.mjs';
-import { PDF_LABELS } from './labels.mjs';
+import { PDF_LABELS, KR_PRESCRIPTION_LABELS } from './labels.mjs';
 import { getPdfStylesCss } from './styles.mjs';
 import { getPdfTheme } from './themes.mjs';
 
@@ -51,7 +51,12 @@ function page({
 }) {
   const r = snapshot.reconciliation;
   const v = r.varianceVsTarget;
-  const varClass = r.withinThreshold ? 'var-ok' : 'var-warn';
+  const varClass = labels.prescriptionFirst ? 'var-info' : r.withinThreshold ? 'var-ok' : 'var-warn';
+  const p = snapshot.macroPercentages || {};
+  const displayedRatio = labels.prescriptionFirst ? `${n(p.pro)} % / ${n(p.glu)} % / ${n(p.lip)} %` : ratioLabel;
+  const targetRows = `<tr><td class="info-label">${esc(labels.targetCalories)}</td><td class="val-blue">${n(r.target.kcal)} kcal</td></tr><tr><td class="info-label">${esc(labels.targetMacros)}</td><td>${esc(macros(r.target, labels))}</td></tr>`;
+  const prescribedRows = `<tr><td class="info-label">${esc(labels.plannedCalories)}</td><td><strong>${n(r.planned.kcal)} kcal</strong></td></tr><tr><td class="info-label">${esc(labels.plannedMacros)}</td><td>${esc(macros(r.planned, labels))}</td></tr>`;
+  const primaryRows = labels.prescriptionFirst ? prescribedRows + targetRows : targetRows + prescribedRows;
   const timing = snapshot.timing?.active
     ? `<tr><td class="info-label">${esc(labels.training)}</td><td>${esc(snapshot.timing.heureLabel || snapshot.timing.summary || '')}</td></tr>`
     : '';
@@ -64,7 +69,7 @@ function page({
     : '';
   const header = `<header class="pdf-brand-header"><div class="pdf-brand-header-logo">${logo}</div><div class="pdf-brand-copy"><div class="pdf-brand-title">${esc(labels.mainTitle)}</div><div class="pdf-brand-subtitle">${esc(labels.subtitle)} — ${esc(labels.brandBy)} ${esc(theme.displayName)}</div>${dayLine}</div></header><div class="pdf-brand-rule"></div>`;
 
-  return `<section class="pdf-a4-page brand-${esc(theme.id)}" data-pdf-brand="${esc(theme.id)}">${header}<div class="pdf-page-pad"><div class="info-grid"><table class="info-table"><tbody><tr><td class="info-label">${esc(labels.athlete)}</td><td>${esc(athleteName)}</td></tr><tr><td class="info-label">${esc(labels.date)}</td><td>${esc(dateStr)}</td></tr><tr><td class="info-label">${esc(labels.energyGoal)}</td><td>${esc(goalLabel)}</td></tr><tr><td class="info-label">${esc(labels.dayType)}</td><td>${esc(snapshot.jourLabel)}</td></tr>${timing}<tr><td class="info-label">${esc(labels.macroRatio)}</td><td>${esc(ratioLabel)}</td></tr></tbody></table><div class="pdf-recon"><div class="pdf-recon-title">${esc(labels.reconciliationTitle)}</div><table><tbody><tr><td class="info-label">${esc(labels.targetCalories)}</td><td class="val-blue">${n(r.target.kcal)} kcal</td></tr><tr><td class="info-label">${esc(labels.targetMacros)}</td><td>${esc(macros(r.target, labels))}</td></tr><tr><td class="info-label">${esc(labels.plannedCalories)}</td><td><strong>${n(r.planned.kcal)} kcal</strong></td></tr><tr><td class="info-label">${esc(labels.plannedMacros)}</td><td>${esc(macros(r.planned, labels))}</td></tr><tr><td class="info-label">${esc(labels.varianceLabel)}</td><td class="${varClass}">${signed(v.kcal, ' kcal')} · ${signed(v.pro, 'g')} ${esc(labels.pro)} · ${signed(v.glu, 'g')} ${esc(labels.glu)} · ${signed(v.lip, 'g')} ${esc(labels.lip)}</td></tr><tr><td class="info-label">${esc(labels.banqueNote)}</td><td>${n(r.banque.kcal)} kcal · ${esc(macros(r.banque, labels))}</td></tr><tr><td class="info-label">${esc(labels.hydration)}</td><td class="val-cyan">${n(snapshot.eau?.total)} ${esc(labels.perDay)}</td></tr></tbody></table><div class="pdf-recon-note">${esc(labels.varianceOrigin)}</div></div></div><div class="pdf-section">${esc(labels.portionsSection)}</div><div class="pdf-page-body"><div class="meals-grid"><div>${mealList(snapshot.mealsLeft || [])}</div><div>${mealList(snapshot.mealsRight || [])}</div></div>${note}${pie(snapshot, labels, theme)}</div><div class="pdf-totals">${esc(labels.plannedCalories)}: ${n(r.planned.kcal)} kcal · ${esc(macros(r.planned, labels))} | ${esc(labels.targetCalories)}: ${n(r.target.kcal)} kcal | <span class="${varClass}">${esc(labels.varianceLabel)}: ${signed(v.kcal, ' kcal')}</span></div><div class="pdf-scope-note">${esc(labels.scopeNotice)}</div><footer class="pdf-footer">${esc(labels.footer)}</footer></div></section>`;
+  return `<section class="pdf-a4-page brand-${esc(theme.id)}" data-pdf-brand="${esc(theme.id)}">${header}<div class="pdf-page-pad"><div class="info-grid"><table class="info-table"><tbody><tr><td class="info-label">${esc(labels.athlete)}</td><td>${esc(athleteName)}</td></tr><tr><td class="info-label">${esc(labels.date)}</td><td>${esc(dateStr)}</td></tr><tr><td class="info-label">${esc(labels.energyGoal)}</td><td>${esc(goalLabel)}</td></tr><tr><td class="info-label">${esc(labels.dayType)}</td><td>${esc(snapshot.jourLabel)}</td></tr>${timing}<tr><td class="info-label">${esc(labels.macroRatio)}</td><td>${esc(displayedRatio)}</td></tr></tbody></table><div class="pdf-recon"><div class="pdf-recon-title">${esc(labels.reconciliationTitle)}</div><table><tbody>${primaryRows}<tr><td class="info-label">${esc(labels.varianceLabel)}</td><td class="${varClass}">${signed(v.kcal, ' kcal')} · ${signed(v.pro, 'g')} ${esc(labels.pro)} · ${signed(v.glu, 'g')} ${esc(labels.glu)} · ${signed(v.lip, 'g')} ${esc(labels.lip)}</td></tr><tr><td class="info-label">${esc(labels.banqueNote)}</td><td>${n(r.banque.kcal)} kcal · ${esc(macros(r.banque, labels))}</td></tr><tr><td class="info-label">${esc(labels.hydration)}</td><td class="val-cyan">${n(snapshot.eau?.total)} ${esc(labels.perDay)}</td></tr></tbody></table><div class="pdf-recon-note">${esc(labels.varianceOrigin)}</div></div></div><div class="pdf-section">${esc(labels.portionsSection)}</div><div class="pdf-page-body"><div class="meals-grid"><div>${mealList(snapshot.mealsLeft || [])}</div><div>${mealList(snapshot.mealsRight || [])}</div></div>${note}${pie(snapshot, labels, theme)}</div><div class="pdf-totals">${esc(labels.plannedCalories)}: ${n(r.planned.kcal)} kcal · ${esc(macros(r.planned, labels))} | ${esc(labels.targetCalories)}: ${n(r.target.kcal)} kcal | <span class="${varClass}">${esc(labels.varianceLabel)}: ${signed(v.kcal, ' kcal')}</span></div><div class="pdf-scope-note">${esc(labels.scopeNotice)}</div><footer class="pdf-footer">${esc(labels.footer)}</footer></div></section>`;
 }
 
 export function buildPdfDocumentHtml({
@@ -72,8 +77,10 @@ export function buildPdfDocumentHtml({
   trainingSnapshot, restSnapshot = null, logoDataUri = '', theme: themeOverride = null,
 } = {}) {
   const language = locale === 'en' ? 'en' : 'fr';
-  const labels = PDF_LABELS[language];
   const theme = themeOverride || getPdfTheme(brandId);
+  const labels = theme?.id === 'kr'
+    ? { ...PDF_LABELS[language], ...KR_PRESCRIPTION_LABELS[language] }
+    : PDF_LABELS[language];
   if (!theme || !trainingSnapshot) throw new Error('Invalid PDF document inputs');
   const pages = [page({
     snapshot: trainingSnapshot, labels, theme, athleteName, dateStr, goalLabel, ratioLabel, notes, logoDataUri, first: true,

@@ -245,6 +245,10 @@ function installWorkspacePersistence(supabase, ctx, userId, orgClients) {
     sourceModel = model ?? null;
     sourceLoaded = ready === true;
   }
+  // Read-only provenance; never grants write or publish authority.
+  if (guardedSave) window.__coachLegacyPdfSource = () => Object.freeze({
+    loaded: sourceLoaded, model: sourceModel,
+  });
   const comparable = payload => guardedSave ? editableNutritionSnapshot(payload) : payload;
   const clients = ensureCurrentClientListed(orgClients, ctx);
 

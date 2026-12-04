@@ -19,6 +19,10 @@ export function buildSavedDossierPublication({
   athleteName,
   effectiveDate,
 }) {
+  const sourceModel = savedPayload?.calculationModelVersion;
+  if (sourceModel != null && sourceModel !== '' && sourceModel !== 'legacy-a') {
+    return { ok: false, code: 'INCOMPLETE_DOSSIER', writesDossier: false, releasesAthlete: false };
+  }
   const projected = prepareCanonicalPublication(savedPayload, { language: 'fr', brand: 'kr' });
   if (!projected.ok) return projected;
   const distribution = projected.plan.macroDistribution;
@@ -36,6 +40,7 @@ export function buildSavedDossierPublication({
     goal_multiplier: projected.plan.goalMultiplier,
     include_rest: Boolean(projected.pdfRequestDays.rest),
     pdf_brand: 'kr',
+    calculation_model_version: 'legacy-a',
     training: projected.pdfRequestDays.training,
     rest: projected.pdfRequestDays.rest,
   };
