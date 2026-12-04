@@ -226,6 +226,8 @@ export function buildCoachVercelBundle(options = {}) {
     'src/coach/publication/dossier-to-nutrition-plan.mjs',
     'src/coach/publication/publication-attempt.mjs',
     'src/coach/calculations/repartition-presets.mjs',
+    'src/coach/calculations/nutrition-v27-preview.mjs',
+    'src/coach/workspace/nutrition-v27-panel.mjs',
     'src/coach/calculations/portions.mjs',
     'src/coach/calculations/macros.mjs',
     'src/coach/workspace/workspace-access.mjs',

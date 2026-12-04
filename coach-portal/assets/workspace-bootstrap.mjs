@@ -551,12 +551,32 @@ async function bootWorkspace() {
   try {
     const existing = await workspace.dossierStore.loadClientDossier(ctx.clientId);
     const resolved = resolveWorkspaceOpenState(existing, ctx.stub);
+    // RC2 is restricted to the authorized KR workspace and the preview environment.
+    const nutritionV27Preview = ctx.brandId === 'kr' && ctx.organizationSlug === 'kr-kinetics'
+      && window.COACH_FEATURES?.previewTools === true;
+    // Capture the saved cells and their cache before applying/recomputing the UI.
+    // Never pass client identity, profile or notes to the preview module.
+    const previewSnapshot = nutritionV27Preview && resolved.mode === 'existing'
+      ? JSON.parse(JSON.stringify({
+          calculationModelVersion: resolved.payload.calculationModelVersion,
+          jourReposActif: resolved.payload.jourReposActif,
+          jours: resolved.payload.jours,
+        }))
+      : null;
     applyWorkspacePayload(resolved.payload, ctx);
     await settleServerNutritionAfterApply();
     workspace.refreshClientMenu();
     workspace.markCleanFromCurrent();
     setPersistStatus(resolved.status, resolved.statusKind);
     renderIntakeLandmarks(await loadSubmittedIntakeLandmarks(supabase, ctx.clientId));
+    if (nutritionV27Preview) {
+      // Failure of a comparison tool must never interfere with the historical workspace.
+      void import('/src/coach/workspace/nutrition-v27-panel.mjs')
+        .then(({ installNutritionV27Panel }) => installNutritionV27Panel({
+          doc: document, ctx, features: window.COACH_FEATURES, savedPayload: previewSnapshot,
+        }))
+        .catch(() => console.warn('Comparateur V2.7 indisponible.'));
+    }
   } catch (err) {
     applyWorkspacePayload(ctx.stub, ctx);
     await settleServerNutritionAfterApply();

@@ -1,8 +1,13 @@
 name: Nutrition V2.7 preview gates
 on:
+  push:
+    branches:
+      - feature/nutrition-v27-rc1-preview
   pull_request:
     paths:
       - 'src/coach/calculations/nutrition-v27-preview.mjs'
+      - 'src/coach/workspace/nutrition-v27-panel.mjs'
+      - 'coach-portal/assets/workspace-bootstrap.mjs'
       - 'tests/coach-nutrition-v27-*.test.mjs'
       - 'src/coach/domain/**'
       - 'src/lib/calculation-models.mjs'
@@ -13,10 +18,14 @@ permissions:
 jobs:
   preview-contract:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
+      COACH_IGNORE_ENV_LOCAL: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/coach-nutrition-v27-preview.test.mjs tests/coach-nutrition-v27-legacy-parity.test.mjs
+      - run: npm ci
+      - run: node --test tests/coach-nutrition-v27-preview.test.mjs tests/coach-nutrition-v27-legacy-parity.test.mjs tests/coach-nutrition-v27-panel.test.mjs
