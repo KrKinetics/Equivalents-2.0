@@ -227,6 +227,7 @@ export function buildCoachVercelBundle(options = {}) {
     'src/coach/publication/publication-attempt.mjs',
     'src/coach/calculations/repartition-presets.mjs',
     'src/coach/calculations/nutrition-v27-preview.mjs',
+    'src/coach/calculations/nutrition-v27-manifest.mjs',
     'src/coach/workspace/nutrition-v27-panel.mjs',
     'src/coach/workspace/nutrition-save-integrity.mjs',
     'src/coach/workspace/nutrition-pdf-integrity.mjs',

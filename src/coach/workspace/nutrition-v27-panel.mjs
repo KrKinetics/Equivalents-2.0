@@ -1,5 +1,6 @@
 /** RC2: preview-only, read-only comparison of the authenticated coach's portions. */
 import { CATEGORIES, previewDayV27 } from '../calculations/nutrition-v27-preview.mjs';
+import { V27_MANIFEST } from '../calculations/nutrition-v27-manifest.mjs';
 
 export function canShowV27(ctx, features) {
   return ctx?.brandId === 'kr' && ctx?.organizationSlug === 'kr-kinetics'
@@ -89,6 +90,7 @@ export function installNutritionV27Panel({doc=document,ctx,features,savedPayload
 `));
   section.append(element(doc,'h2','Comparateur nutritionnel V2.7 — aperçu',{id:'kr-v27-title'}));
   section.append(element(doc,'p','Outil de validation du coach. Le calculateur et les PDF actuels restent en mode historique. Les suggestions sont informatives.'));
+  section.append(element(doc,'p',`Référentiel V${V27_MANIFEST.guideVersion} : ${V27_MANIFEST.counts.uniqueFoods} aliments, ${V27_MANIFEST.counts.entries} entrées. Laitages et poudres : aucun standard validé. La sélection par produit reste à intégrer.`,{style:'font-size:.85rem;color:#475569'}));
   const source=element(doc,'select',null,{id:'kr-v27-source',style:'max-width:100%;width:100%;margin:6px 0'});
   section.append(element(doc,'label','Source de la comparaison',{for:'kr-v27-source'}));
   if(snapshot?.jours?.entrainement) source.append(element(doc,'option','Dossier à l’ouverture — entraînement',{value:'entrainement'}));

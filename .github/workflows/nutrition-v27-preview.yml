@@ -6,6 +6,8 @@ on:
   pull_request:
     paths:
       - 'src/coach/calculations/nutrition-v27-preview.mjs'
+      - 'src/coach/calculations/nutrition-v27-manifest.mjs'
+      - 'src/coach/server/data/nutrition-v27-registry.mjs'
       - 'src/coach/workspace/nutrition-v27-panel.mjs'
       - 'src/coach/workspace/nutrition-save-integrity.mjs'
       - 'src/coach/client/server-nutrition-bridge.mjs'
@@ -35,7 +37,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
-      - run: node --test tests/coach-nutrition-v27-preview.test.mjs tests/coach-nutrition-v27-legacy-parity.test.mjs tests/coach-nutrition-v27-panel.test.mjs tests/coach-nutrition-save-integrity.test.mjs tests/coach-nutrition-save-integrity-parity.test.mjs tests/coach-nutrition-v27-pdf.test.mjs
+      - run: node --test tests/coach-nutrition-v27-preview.test.mjs tests/coach-nutrition-v27-legacy-parity.test.mjs tests/coach-nutrition-v27-panel.test.mjs tests/coach-nutrition-save-integrity.test.mjs tests/coach-nutrition-save-integrity-parity.test.mjs tests/coach-nutrition-v27-pdf.test.mjs tests/coach-nutrition-v27-registry.test.mjs
       - run: SKIP_PDF_RENDER=1 node --test tests/coach-server-pdf.test.mjs
       - run: node --test tests/portal-nutrition-publication.test.mjs tests/coach-pdf-brand-matrix.test.mjs
       - run: VERCEL=1 COACH_PDF_CHROMIUM=bundled node --test tests/coach-nutrition-v27-pdf-render.test.mjs

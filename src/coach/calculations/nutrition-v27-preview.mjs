@@ -1,13 +1,15 @@
 /** KR KINETICS V2.7 RC1 - pure, non-publishable preview. No I/O. */
+import { V27_MANIFEST } from './nutrition-v27-manifest.mjs';
 export const CATEGORIES = Object.freeze(['pro', 'fec', 'leg', 'fru', 'lai', 'lip', 'whey']);
 const MEALS = 7;
 const KEYS = ['pro', 'glu', 'lip', 'kcal'];
 const freezeRows = rows => Object.freeze(rows.map(row => Object.freeze(row)));
 // Coefficients in tenths of a gram. Historical values pinned for parity.
 export const LEGACY = freezeRows([[90,0,20],[30,180,10],[20,70,0],[10,150,20],[70,100,20],[10,20,60],[220,20,20]]);
-export const V27 = freezeRows([[90,3,14],[30,180,8],[15,45,3],[10,150,3],[70,100,20],[12,16,60],[220,20,20]]);
+export const V27 = freezeRows(CATEGORIES.map(k => V27_MANIFEST.categories[k].coefficientTenths.slice()));
 export const PREVIEW_MODEL = Object.freeze({
-  id: 'kr-v27-rc1', guideVersion: '2.7', approved: false,
+  id: 'kr-v27-rc1', guideVersion: V27_MANIFEST.guideVersion, approved: false,
+  registrySha256: V27_MANIFEST.registrySha256,
   status: 'preview-only', provisionalLegacyCategories: Object.freeze(['lai', 'whey']),
   provenance: 'KR KINETICS V2.6 R3/R4 candidate coefficients; V2.7 client guide',
 });
