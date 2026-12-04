@@ -32,6 +32,10 @@ import {
   publicationClickDecision,
 } from '/src/coach/publication/publication-attempt.mjs';
 import { notifySavedNutritionDossier } from '/src/coach/portal/notify-dossier-mirror.mjs';
+import { calcPortionsApi } from '/src/coach/client/server-nutrition-api.mjs';
+import {
+  editableNutritionSnapshot, isLegacySaveModel, saveLegacyDossierSnapshot, useGuardedNutritionSave,
+} from '/src/coach/workspace/nutrition-save-integrity.mjs';
 import {
   buildWorkspaceIntakeLandmarksHtml,
   describeWorkspaceIntakeLandmarks,
@@ -233,12 +237,22 @@ function installWorkspacePersistence(supabase, ctx, userId, orgClients) {
   const localStore = window.CoachClientProfileStore;
   /** @type {object|null} last successfully loaded/saved canonical dossier payload */
   let cleanPayload = null;
+  const guardedSave = useGuardedNutritionSave(ctx, window.COACH_FEATURES);
+  let sourceModel = null;
+  let sourceLoaded = false;
+  let savePending = false;
+  function setLoadedSource(model, ready) {
+    sourceModel = model ?? null;
+    sourceLoaded = ready === true;
+  }
+  const comparable = payload => guardedSave ? editableNutritionSnapshot(payload) : payload;
   const clients = ensureCurrentClientListed(orgClients, ctx);
 
   /** Same payload shape written to Supabase — excludes client selector / chrome. */
   function getPersistedDossierPayload() {
     const nom = (document.getElementById('nom_athlete')?.value || '').trim() || ctx.fullName;
     const raw = window.getProfilData(nom);
+    if (guardedSave) raw.calculationModelVersion = isLegacySaveModel(sourceModel) ? 'legacy-a' : sourceModel;
     return attachWorkspaceMeta(raw, {
       clientId: ctx.clientId,
       organizationSlug: ctx.organizationSlug,
@@ -256,17 +270,17 @@ function installWorkspacePersistence(supabase, ctx, userId, orgClients) {
   }
 
   function markCleanFromCurrent() {
-    cleanPayload = canonicalizePersistedDossierPayload(getPersistedDossierPayload());
+    cleanPayload = canonicalizePersistedDossierPayload(comparable(getPersistedDossierPayload()));
   }
 
   function isDirty() {
-    return isPersistedDossierDirty(cleanPayload, getPersistedDossierPayload());
+    return isPersistedDossierDirty(cleanPayload, comparable(getPersistedDossierPayload()));
   }
 
   // Test/diagnostics only — never logged to network.
   window.__coachWorkspaceDirtyProbe = function workspaceDirtyProbe() {
     const current = getPersistedDossierPayload();
-    const dirty = isPersistedDossierDirty(cleanPayload, current);
+    const dirty = isPersistedDossierDirty(cleanPayload, comparable(current));
     return {
       dirty,
       hasClean: cleanPayload != null,
@@ -293,20 +307,41 @@ function installWorkspacePersistence(supabase, ctx, userId, orgClients) {
   refreshClientMenu();
 
   window.sauvegarderProfil = async function workspaceSauvegarderProfil() {
+    if (guardedSave) {
+      if (savePending || publicationPending) return;
+      if (!sourceLoaded || !isLegacySaveModel(sourceModel)) {
+        setPersistStatus('Dossier source non confirmé ou modèle non pris en charge. Sauvegarde refusée.', 'error');
+        return;
+      }
+      savePending = true;
+      if (saveBtn) saveBtn.disabled = true;
+    }
     try {
       setPersistStatus('Sauvegarde en cours…', 'busy');
       const nom = (document.getElementById('nom_athlete')?.value || '').trim() || ctx.fullName;
       if (document.getElementById('nom_athlete')) {
         document.getElementById('nom_athlete').value = nom;
       }
-      const payload = getPersistedDossierPayload();
-      await dossierStore.saveClientDossier(ctx.clientId, payload, {
-        organizationId: ctx.organizationId,
-        userId,
-      });
-      // Only after Supabase success: rebuild menu, then freeze canonical clean snapshot.
-      refreshClientMenu();
-      markCleanFromCurrent();
+      if (guardedSave) {
+        const result = await saveLegacyDossierSnapshot({
+          capture: getPersistedDossierPayload,
+          calculate: calcPortionsApi,
+          persist: payload => dossierStore.saveClientDossier(ctx.clientId, payload, {
+            organizationId: ctx.organizationId, userId,
+          }),
+        });
+        // A later edit must not be mistaken for the successfully persisted snapshot.
+        cleanPayload = canonicalizePersistedDossierPayload(result.cleanSnapshot);
+        sourceModel = 'legacy-a';
+        refreshClientMenu();
+      } else {
+        const payload = getPersistedDossierPayload();
+        await dossierStore.saveClientDossier(ctx.clientId, payload, {
+          organizationId: ctx.organizationId, userId,
+        });
+        refreshClientMenu();
+        markCleanFromCurrent();
+      }
       if (ctx.brandId === 'kr') {
         try {
           const { data: sessionData } = await supabase.auth.getSession();
@@ -316,16 +351,24 @@ function installWorkspacePersistence(supabase, ctx, userId, orgClients) {
             updatedAt: new Date().toISOString(),
           });
         } catch {
-          setPersistStatus('Dossier sauvegardé. L’indicateur Master Coach n’a pas été mis à jour.', 'ok');
+          setPersistStatus('Dossier sauvegardé. L’indicateur Master Coach n’a pas été mis à jour.'
+            + (guardedSave && isDirty() ? ' Des modifications plus récentes restent à sauvegarder.' : ''), 'ok');
           return;
         }
       }
-      setPersistStatus('Dossier sauvegardé', 'ok');
+      setPersistStatus(guardedSave && isDirty()
+        ? 'Dossier sauvegardé. Des modifications plus récentes restent à sauvegarder.'
+        : 'Dossier sauvegardé', 'ok');
     } catch (err) {
       // Keep previous cleanPayload — failed save must remain dirty if form differs.
       const msg = err?.message || String(err);
       setPersistStatus(`Erreur de sauvegarde : ${msg}`, 'error');
       window.alert(`Impossible de sauvegarder le dossier : ${msg}`);
+    } finally {
+      if (guardedSave) {
+        savePending = false;
+        if (saveBtn) saveBtn.disabled = false;
+      }
     }
   };
 
@@ -340,6 +383,10 @@ function installWorkspacePersistence(supabase, ctx, userId, orgClients) {
   let publicationSucceeded = false;
 
   async function onPublishKrKinetics() {
+    if (guardedSave && (savePending || !sourceLoaded || !isLegacySaveModel(sourceModel))) {
+      setPersistStatus('Attendez la sauvegarde ou vérifiez le dossier source avant de publier.', 'error');
+      return;
+    }
     const decision = publicationClickDecision({ isDirty: isDirty(), pending: publicationPending });
     if (!decision.ok) {
       if (decision.message) setPersistStatus(decision.message, 'error');
@@ -422,6 +469,9 @@ function installWorkspacePersistence(supabase, ctx, userId, orgClients) {
         setPersistStatus('Import JSON…', 'busy');
         const text = await file.text();
         const data = JSON.parse(text);
+        if (guardedSave && (savePending || !sourceLoaded || !isLegacySaveModel(data?.calculationModelVersion))) {
+          throw new Error('Import indisponible pendant la sauvegarde ou pour un modèle non pris en charge.');
+        }
         if (!data.sexe || (!data.banque && !data.jours)) {
           throw new Error('JSON invalide (sexe + jours/banque requis).');
         }
@@ -436,6 +486,7 @@ function installWorkspacePersistence(supabase, ctx, userId, orgClients) {
           }),
           { ...ctx, fullName: nom },
         );
+        if (guardedSave) sourceModel = data.calculationModelVersion ?? null;
         // Import is UI-only until Save — leave dirty.
         setPersistStatus('JSON importé dans l’UI — cliquez Sauvegarder pour persister dans Supabase.', 'ok');
       } catch (err) {
@@ -448,7 +499,7 @@ function installWorkspacePersistence(supabase, ctx, userId, orgClients) {
     };
   }
 
-  return { dossierStore, markCleanFromCurrent, refreshClientMenu, getPersistedDossierPayload, isDirty };
+  return { dossierStore, markCleanFromCurrent, refreshClientMenu, getPersistedDossierPayload, isDirty, setLoadedSource };
 }
 
 /**
@@ -563,10 +614,12 @@ async function bootWorkspace() {
           jours: resolved.payload.jours,
         }))
       : null;
+    workspace.setLoadedSource(resolved.payload.calculationModelVersion, false);
     applyWorkspacePayload(resolved.payload, ctx);
     await settleServerNutritionAfterApply();
     workspace.refreshClientMenu();
     workspace.markCleanFromCurrent();
+    workspace.setLoadedSource(resolved.payload.calculationModelVersion, true);
     setPersistStatus(resolved.status, resolved.statusKind);
     renderIntakeLandmarks(await loadSubmittedIntakeLandmarks(supabase, ctx.clientId));
     if (nutritionV27Preview) {
@@ -578,6 +631,7 @@ async function bootWorkspace() {
         .catch(() => console.warn('Comparateur V2.7 indisponible.'));
     }
   } catch (err) {
+    workspace.setLoadedSource(null, false);
     applyWorkspacePayload(ctx.stub, ctx);
     await settleServerNutritionAfterApply();
     workspace.refreshClientMenu();

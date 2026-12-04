@@ -19,6 +19,7 @@ import {
   SERVER_PDF_GENERIC_ERROR,
   formatServerNutritionError,
 } from './server-nutrition-api.mjs';
+import { snapshotRepartition, repartitionFingerprint, responseMatchesRepartition } from '../workspace/nutrition-save-integrity.mjs';
 
 function featureOn() {
   // Bloc 2: server path is permanent. Prefer explicit flag when present.
@@ -202,6 +203,9 @@ export function prepareServerPdfDays() {
 }
 
 function fingerprintRepartition(repartition) {
+  if (Array.isArray(repartition)) {
+    try { return repartitionFingerprint(repartition); } catch { /* compatibility path */ }
+  }
   if (!Array.isArray(repartition) && typeof repartition !== 'object') return '';
   const vals = [];
   const len = Array.isArray(repartition) ? repartition.length : 42;
@@ -247,17 +251,26 @@ async function refreshPlannedTotalsFromServer({ force = false } = {}) {
         errors.push(new Error(SERVER_NUTRITION_VALIDATION_ERROR));
         continue;
       }
-      const fp = fingerprintRepartition(day.repartition);
-      if (!force && day.plannedTotals && day.__plannedTotalsFp === fp) {
-        cache[key] = { ...day.plannedTotals };
-        continue;
-      }
       try {
+        const requested = snapshotRepartition(day.repartition);
+        const fp = repartitionFingerprint(requested);
+        if (!force && day.plannedTotals && day.__plannedTotalsFp === fp) {
+          cache[key] = { ...day.plannedTotals };
+          continue;
+        }
         const res = await calcPortionsApi({
           action: 'planned_totals',
-          repartition: day.repartition,
+          repartition: requested.slice(),
         });
-        const totals = res.totals || { pro: 0, glu: 0, lip: 0, kcal: 0 };
+        // A response must never be attached to cells changed after its request.
+        if (typeof globalThis.captureJourActif === 'function') globalThis.captureJourActif();
+        const current = globalThis.joursData?.[key];
+        if (current !== day || !responseMatchesRepartition(requested, current?.repartition)) continue;
+        const totals = res?.totals;
+        if (!totals || !['pro','glu','lip','kcal'].every(k => Number.isSafeInteger(totals[k]) && totals[k] >= 0)
+            || totals.kcal !== 4*totals.pro + 4*totals.glu + 9*totals.lip) {
+          throw new Error(SERVER_NUTRITION_VALIDATION_ERROR);
+        }
         cache[key] = totals;
         writeCanonicalDayTotals(key, {
           plannedTotals: totals,
